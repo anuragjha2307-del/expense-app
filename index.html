@@ -1,0 +1,1007 @@
+<!DOCTYPE html>
+<html lang="en" class="h-full">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Expense Viewer</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            bg: '#020617',
+            surface: '#020617',
+            surface2: '#0f172a',
+            border: '#1e293b',
+            muted: '#94a3b8',
+            primary: '#22c55e',
+            'primary-soft': '#4ade80',
+            'primary-hover': '#16a34a',
+            danger: '#ef4444'
+          },
+          fontFamily: {
+            sans: ['system-ui', 'ui-sans-serif', 'Inter', 'SF Pro Text', 'sans-serif']
+          },
+          boxShadow: {
+            card: '0 18px 45px rgba(15,23,42,0.85)'
+          },
+          borderRadius: {
+            card: '1rem'
+          }
+        }
+      }
+    };
+  </script>
+  <link href="https://cdn.jsdelivr.net/npm/flowbite@4.0.0/dist/flowbite.min.css" rel="stylesheet" />
+  <style>
+    body { background: radial-gradient(circle at top, #0f172a 0, #020617 55%, #000 100%); }
+    .focus-ring:focus-visible { outline: 2px solid #22c55e; outline-offset: 3px; }
+  </style>
+</head>
+<body class="h-full text-slate-100 font-sans">
+  <div class="min-h-screen flex flex-col">
+    <!-- Top nav -->
+    <header class="border-b border-border/80 bg-bg/80 backdrop-blur sticky top-0 z-30">
+      <div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 h-14 flex items-center justify-between gap-4">
+        <div class="flex items-center gap-2">
+          <div class="h-6 w-6 rounded-lg bg-gradient-to-tr from-primary to-primary-soft flex items-center justify-center text-xs font-bold">EV</div>
+          <div class="flex flex-col leading-tight">
+            <span class="font-semibold text-sm tracking-tight">Expense Viewer</span>
+            <span class="text-[10px] text-muted">Split, track and settle with ease</span>
+          </div>
+        </div>
+        <nav class="flex items-center gap-2 text-xs">
+          <button id="nav-dashboard" class="focus-ring hidden btn-nav px-3 py-1.5 rounded-full text-muted hover:text-slate-100 hover:bg-surface2/70">Dashboard</button>
+          <button id="nav-room" class="focus-ring hidden btn-nav px-3 py-1.5 rounded-full text-muted hover:text-slate-100 hover:bg-surface2/70">Room</button>
+          <button id="nav-profile" class="focus-ring hidden btn-nav px-3 py-1.5 rounded-full text-muted hover:text-slate-100 hover:bg-surface2/70">Profile</button>
+        </nav>
+        <div class="flex items-center gap-2">
+          <div id="user-chip" class="hidden items-center gap-2 text-xs">
+            <div id="user-initial" class="w-7 h-7 rounded-full bg-surface2 border border-border flex items-center justify-center font-semibold"></div>
+            <div class="flex flex-col leading-tight">
+              <span id="user-name" class="font-medium"></span>
+              <span id="user-room-label" class="text-[10px] text-muted"></span>
+            </div>
+          </div>
+          <button id="btn-auth" class="focus-ring text-xs px-3 py-1.5 rounded-full border border-border bg-surface2 hover:bg-surface2/80">Sign in</button>
+          <button id="btn-logout" class="focus-ring hidden text-xs px-3 py-1.5 rounded-full border border-border bg-surface2 hover:bg-surface2/80">Sign out</button>
+        </div>
+      </div>
+    </header>
+
+    <main class="flex-1">
+      <div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
+        <!-- Auth landing -->
+        <section id="view-auth" class="grid lg:grid-cols-2 gap-8 items-center">
+          <div class="space-y-5">
+            <h1 class="text-3xl sm:text-4xl font-semibold tracking-tight">Room-based expense sharing <span class="text-primary">without spreadsheets</span>.</h1>
+            <p class="text-sm text-muted max-w-md">Create a shared room for your flatmates, track everyones expenses, and see who owes whom in one clean dashboard.</p>
+            <ul class="space-y-2 text-xs text-muted">
+              <li class="flex items-start gap-2"><span class="mt-0.5 text-primary">c</span><span>Per-room expense ledger with automatic monthly splitting.</span></li>
+              <li class="flex items-start gap-2"><span class="mt-0.5 text-primary">c</span><span>See your contribution vs roommates at a glance.</span></li>
+              <li class="flex items-start gap-2"><span class="mt-0.5 text-primary">c</span><span>Designed for 2+ roommates; extendable to groups.</span></li>
+            </ul>
+          </div>
+          <div class="lg:justify-self-end w-full max-w-sm">
+            <div class="bg-surface2/90 border border-border rounded-card shadow-card p-5">
+              <div class="flex text-xs rounded-full bg-bg/60 border border-border mb-4 p-1">
+                <button id="tab-login" class="flex-1 rounded-full py-1.5 text-center font-medium bg-surface2">Login</button>
+                <button id="tab-register" class="flex-1 rounded-full py-1.5 text-center text-muted">Register</button>
+              </div>
+              <!-- Login form -->
+              <form id="form-login" class="space-y-3" autocomplete="off">
+                <div>
+                  <label for="login-email" class="block text-[11px] mb-1">Email</label>
+                  <input id="login-email" type="email" required class="focus-ring w-full rounded-lg border border-border bg-bg px-3 py-2 text-xs" />
+                </div>
+                <div>
+                  <label for="login-password" class="block text-[11px] mb-1">Password</label>
+                  <input id="login-password" type="password" required class="focus-ring w-full rounded-lg border border-border bg-bg px-3 py-2 text-xs" />
+                </div>
+                <p id="login-error" class="text-[11px] text-danger min-h-[1rem]"></p>
+                <button type="submit" class="focus-ring w-full text-xs font-semibold px-4 py-2 rounded-full bg-primary hover:bg-primary-hover">Sign in</button>
+              </form>
+              <!-- Register form -->
+              <form id="form-register" class="space-y-3 hidden" autocomplete="off">
+                <div>
+                  <label for="reg-name" class="block text-[11px] mb-1">Full name</label>
+                  <input id="reg-name" type="text" required class="focus-ring w-full rounded-lg border border-border bg-bg px-3 py-2 text-xs" />
+                </div>
+                <div>
+                  <label for="reg-email" class="block text-[11px] mb-1">Email</label>
+                  <input id="reg-email" type="email" required class="focus-ring w-full rounded-lg border border-border bg-bg px-3 py-2 text-xs" />
+                </div>
+                <div>
+                  <label for="reg-password" class="block text-[11px] mb-1">Password</label>
+                  <input id="reg-password" type="password" minlength="6" required class="focus-ring w-full rounded-lg border border-border bg-bg px-3 py-2 text-xs" />
+                </div>
+                <p id="reg-error" class="text-[11px] text-danger min-h-[1rem]"></p>
+                <button type="submit" class="focus-ring w-full text-xs font-semibold px-4 py-2 rounded-full bg-primary hover:bg-primary-hover">Create account</button>
+              </form>
+            </div>
+          </div>
+        </section>
+
+        <!-- Dashboard -->
+        <section id="view-dashboard" class="hidden space-y-4">
+          <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+            <div>
+              <h2 class="text-xl font-semibold">Dashboard</h2>
+              <p class="text-xs text-muted" id="dash-subtitle">Monthly overview for your room.</p>
+            </div>
+            <div class="flex gap-2 text-xs">
+              <button id="btn-create-room" class="focus-ring px-3 py-1.5 rounded-full bg-primary hover:bg-primary-hover hidden">Create room</button>
+              <button id="btn-join-room" class="focus-ring px-3 py-1.5 rounded-full border border-border bg-surface2 hover:bg-surface2/80 hidden">Join room</button>
+            </div>
+          </div>
+
+          <!-- No room state -->
+          <div id="dash-no-room" class="border border-dashed border-border rounded-card p-6 text-xs text-muted flex items-center justify-between gap-4">
+            <div>
+              <p class="font-medium text-slate-200 mb-1">No shared room yet</p>
+              <p>Create a room for your flat or join an existing one using a room code.</p>
+            </div>
+            <div class="flex gap-2">
+              <button id="btn-no-room-create" class="focus-ring px-3 py-1.5 rounded-full bg-primary hover:bg-primary-hover">Create room</button>
+              <button id="btn-no-room-join" class="focus-ring px-3 py-1.5 rounded-full border border-border bg-surface2 hover:bg-surface2/80">Join</button>
+            </div>
+          </div>
+
+          <!-- With room: metrics and quick actions -->
+          <div id="dash-with-room" class="hidden space-y-4">
+            <div class="grid sm:grid-cols-3 gap-4">
+              <div class="bg-surface2/80 border border-border rounded-card p-4">
+                <p class="text-[11px] text-muted mb-1">Total spent this month</p>
+                <p id="metric-total" class="text-2xl font-semibold">$0</p>
+              </div>
+              <div class="bg-surface2/80 border border-border rounded-card p-4">
+                <p class="text-[11px] text-muted mb-1">You paid</p>
+                <p id="metric-you" class="text-2xl font-semibold">$0</p>
+              </div>
+              <div class="bg-surface2/80 border border-border rounded-card p-4">
+                <p class="text-[11px] text-muted mb-1">Your balance</p>
+                <p id="metric-balance" class="text-2xl font-semibold">$0</p>
+                <p id="metric-balance-label" class="text-[11px] text-muted mt-1"></p>
+              </div>
+            </div>
+
+            <div class="flex flex-wrap items-center justify-between gap-3">
+              <div class="text-xs text-muted">
+                <span id="metric-days"></span>
+              </div>
+              <div class="flex gap-2 text-xs">
+                <button id="btn-dash-add-exp" class="focus-ring px-3 py-1.5 rounded-full bg-primary hover:bg-primary-hover">Add expense</button>
+                <button id="btn-dash-view-exp" class="focus-ring px-3 py-1.5 rounded-full border border-border bg-surface2 hover:bg-surface2/80">View expenses</button>
+                <button id="btn-dash-room-members" class="focus-ring px-3 py-1.5 rounded-full border border-border bg-surface2 hover:bg-surface2/80">Room members</button>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- Room -->
+        <section id="view-room" class="hidden space-y-4">
+          <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+            <div>
+              <h2 class="text-xl font-semibold">Room</h2>
+              <p class="text-xs text-muted" id="room-subtitle">Manage your shared room and expenses.</p>
+            </div>
+            <div class="flex gap-2 items-center">
+              <div id="room-admin-badge" class="hidden text-[11px] px-3 py-1 rounded-full bg-primary/10 border border-primary/40 text-primary">You are the room admin</div>
+              <button id="btn-room-admin-actions" class="hidden focus-ring text-[11px] px-3 py-1.5 rounded-full border border-border bg-surface2 hover:bg-surface2/80">Admin actions</button>
+            </div>
+          </div>
+
+          <div id="room-no-room" class="border border-dashed border-border rounded-card p-6 text-xs text-muted">
+            You are not in a room yet. Go to Dashboard to create or join one.
+          </div>
+
+          <div id="room-main" class="hidden space-y-4">
+            <div class="grid md:grid-cols-3 gap-4">
+              <div class="md:col-span-2 bg-surface2/80 border border-border rounded-card p-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+                <div>
+                  <p class="text-[11px] text-muted mb-1">Room code</p>
+                  <p id="room-code" class="font-mono text-sm"></p>
+                  <p class="text-[11px] text-muted mt-1">Share this code with your roommates so they can join.</p>
+                </div>
+              </div>
+              <div class="bg-surface2/80 border border-border rounded-card p-4">
+                <div class="flex items-center justify-between mb-2">
+                  <p class="text-[11px] text-muted">Members</p>
+                  <span id="room-member-count" class="text-[11px] text-muted"></span>
+                </div>
+                <ul id="room-members" class="space-y-1 text-xs max-h-40 overflow-y-auto"></ul>
+              </div>
+            </div>
+
+            <div class="bg-surface2/80 border border-border rounded-card p-4 space-y-3">
+              <div class="flex items-center justify-between gap-2">
+                <h3 class="text-sm font-semibold">Expenses this month</h3>
+                <button id="btn-room-add-expense" class="focus-ring text-xs px-3 py-1.5 rounded-full bg-primary hover:bg-primary-hover">Add expense</button>
+              </div>
+              <div class="overflow-x-auto text-xs">
+                <table class="w-full min-w-[440px] text-left">
+                  <thead class="text-[11px] text-muted border-b border-border">
+                    <tr>
+                      <th class="py-2">Date</th>
+                      <th class="py-2">Description</th>
+                      <th class="py-2">Category</th>
+                      <th class="py-2 text-right">Amount</th>
+                      <th class="py-2">Paid by</th>
+                    </tr>
+                  </thead>
+                  <tbody id="room-expenses"></tbody>
+                </table>
+                <div id="room-expenses-empty" class="text-[11px] text-muted mt-3">No expenses yet this month.</div>
+              </div>
+            </div>
+
+            <!-- Settlement -->
+            <div class="bg-surface2/80 border border-border rounded-card p-4 space-y-2">
+              <h3 class="text-sm font-semibold mb-1">Settlement summary</h3>
+              <p class="text-[11px] text-muted" id="room-settle-info">Who owes whom based on this months expenses.</p>
+              <ul id="room-settlements" class="mt-2 space-y-1 text-xs"></ul>
+            </div>
+          </div>
+        </section>
+
+        <!-- Profile -->
+        <section id="view-profile" class="hidden space-y-4 max-w-lg">
+          <h2 class="text-xl font-semibold">Profile</h2>
+          <div class="bg-surface2/80 border border-border rounded-card p-4 space-y-3 text-xs">
+            <div class="flex items-center gap-3">
+              <div id="profile-avatar" class="w-10 h-10 rounded-full bg-surface2 border border-border flex items-center justify-center font-semibold"></div>
+              <div>
+                <p id="profile-name" class="text-sm font-medium"></p>
+                <p id="profile-email" class="text-[11px] text-muted"></p>
+              </div>
+            </div>
+            <div class="grid sm:grid-cols-2 gap-3 pt-3 border-t border-border/70">
+              <div>
+                <p class="text-[11px] text-muted mb-1">Room</p>
+                <p id="profile-room" class="text-xs"></p>
+              </div>
+              <div>
+                <p class="text-[11px] text-muted mb-1">Member since</p>
+                <p id="profile-created" class="text-xs"></p>
+              </div>
+            </div>
+          </div>
+        </section>
+      </div>
+    </main>
+
+    <!-- Join room modal -->
+    <div id="modal-join-room" class="hidden fixed inset-0 z-40 items-center justify-center bg-black/70">
+      <div class="bg-surface2 border border-border rounded-card p-5 w-full max-w-sm">
+        <div class="flex items-center justify-between mb-3">
+          <h3 class="text-sm font-semibold">Join room</h3>
+          <button type="button" class="focus-ring text-muted hover:text-slate-100" data-close>
+            <svg class="w-4 h-4" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M6 18 18 6M6 6l12 12"/></svg>
+          </button>
+        </div>
+        <form id="form-join-room" class="space-y-3 text-xs">
+          <div>
+            <label for="join-code" class="block text-[11px] mb-1">Room code</label>
+            <input id="join-code" type="text" required class="focus-ring w-full rounded-lg border border-border bg-bg px-3 py-2 text-xs" />
+          </div>
+          <p id="join-error" class="text-[11px] text-danger min-h-[1rem]"></p>
+          <div class="flex justify-end gap-2">
+            <button type="button" data-close class="focus-ring px-3 py-1.5 rounded-full border border-border bg-surface2 hover:bg-surface2/80">Cancel</button>
+            <button type="submit" class="focus-ring px-3 py-1.5 rounded-full bg-primary hover:bg-primary-hover">Join</button>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <!-- Add expense modal -->
+    <div id="modal-expense" class="hidden fixed inset-0 z-40 items-center justify-center bg-black/70">
+      <div class="bg-surface2 border border-border rounded-card p-5 w-full max-w-sm text-xs">
+        <div class="flex items-center justify-between mb-3">
+          <h3 class="text-sm font-semibold">Add expense</h3>
+          <button type="button" class="focus-ring text-muted hover:text-slate-100" data-close>
+            <svg class="w-4 h-4" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M6 18 18 6M6 6l12 12"/></svg>
+          </button>
+        </div>
+        <form id="form-expense" class="space-y-3">
+          <div>
+            <label for="exp-amount" class="block text-[11px] mb-1">Amount</label>
+            <input id="exp-amount" type="number" step="0.01" min="0" required class="focus-ring w-full rounded-lg border border-border bg-bg px-3 py-2 text-xs" />
+          </div>
+          <div>
+            <label for="exp-desc" class="block text-[11px] mb-1">Description</label>
+            <input id="exp-desc" type="text" placeholder="Rent, groceries, electricity..." class="focus-ring w-full rounded-lg border border-border bg-bg px-3 py-2 text-xs" />
+          </div>
+          <div>
+            <label for="exp-cat" class="block text-[11px] mb-1">Category</label>
+            <input id="exp-cat" type="text" placeholder="Rent, groceries" class="focus-ring w-full rounded-lg border border-border bg-bg px-3 py-2 text-xs" />
+          </div>
+          <div>
+            <label for="exp-date" class="block text-[11px] mb-1">Date</label>
+            <input id="exp-date" type="date" class="focus-ring w-full rounded-lg border border-border bg-bg px-3 py-2 text-xs" />
+          </div>
+          <div>
+            <label for="exp-paid-by" class="block text-[11px] mb-1">Paid by</label>
+            <select id="exp-paid-by" class="focus-ring w-full rounded-lg border border-border bg-bg px-3 py-2 text-xs"></select>
+            <p class="text-[11px] text-muted mt-1">Choose which roommate actually paid this expense.</p>
+          </div>
+          <p id="exp-error" class="text-[11px] text-danger min-h-[1rem]"></p>
+          <div class="flex justify-end gap-2">
+            <button type="button" data-close class="focus-ring px-3 py-1.5 rounded-full border border-border bg-surface2 hover:bg-surface2/80">Cancel</button>
+            <button type="submit" class="focus-ring px-3 py-1.5 rounded-full bg-primary hover:bg-primary-hover">Save</button>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <!-- Admin actions modal -->
+    <div id="modal-admin" class="hidden fixed inset-0 z-40 items-center justify-center bg-black/70">
+      <div class="bg-surface2 border border-border rounded-card p-5 w-full max-w-md text-xs">
+        <div class="flex items-center justify-between mb-3">
+          <h3 class="text-sm font-semibold">Admin tools</h3>
+          <button type="button" class="focus-ring text-muted hover:text-slate-100" data-close>
+            <svg class="w-4 h-4" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M6 18 18 6M6 6l12 12"/></svg>
+          </button>
+        </div>
+        <div class="space-y-4">
+          <div>
+            <p class="text-[11px] text-muted mb-1">Transfer admin role</p>
+            <select id="admin-transfer-select" class="focus-ring w-full rounded-lg border border-border bg-bg px-3 py-2 text-xs"></select>
+            <button id="btn-transfer-admin" class="mt-2 focus-ring px-3 py-1.5 rounded-full border border-border bg-surface2 hover:bg-surface2/80">Transfer admin</button>
+          </div>
+          <div>
+            <p class="text-[11px] text-muted mb-1">Remove member</p>
+            <select id="admin-remove-select" class="focus-ring w-full rounded-lg border border-border bg-bg px-3 py-2 text-xs"></select>
+            <button id="btn-remove-member" class="mt-2 focus-ring px-3 py-1.5 rounded-full border border-danger/80 bg-danger/10 hover:bg-danger/20 text-danger">Remove member</button>
+          </div>
+          <div class="border-t border-border/70 pt-3">
+            <p class="text-[11px] text-danger mb-1 font-medium">Danger zone</p>
+            <p class="text-[11px] text-muted mb-2">Deleting a room will disconnect all members and keep existing expenses for history only.</p>
+            <button id="btn-delete-room" class="focus-ring px-3 py-1.5 rounded-full bg-danger hover:bg-red-600 text-[11px]">Delete room</button>
+          </div>
+          <p id="admin-error" class="text-[11px] text-danger min-h-[1rem]"></p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="https://unpkg.com/parse/dist/parse.min.js"></script>
+  <script>
+    Parse.initialize('0n6lQ06GFh2knLBPUHR5vIrzETb26TWv2ThyJDnX', 'sruCY1rdIFyWRw8jrpo9616eLCmWdpL8JZEe9NfC');
+    Parse.serverURL = 'https://parseapi.back4app.com';
+
+    const Room = Parse.Object.extend('Room');
+    const Expense = Parse.Object.extend('Expense');
+    const ActivityLog = Parse.Object.extend('ActivityLog');
+
+    let currentView = 'auth';
+
+    function formatMoney(v) {
+      if (!v) return '$0';
+      return '$' + v.toFixed(2);
+    }
+    function getMonthRange(date) {
+      const start = new Date(date.getFullYear(), date.getMonth(), 1);
+      const end = new Date(date.getFullYear(), date.getMonth() + 1, 0, 23, 59, 59, 999);
+      return { start, end };
+    }
+    function daysRemainingInMonth(date) {
+      const end = new Date(date.getFullYear(), date.getMonth() + 1, 0);
+      return (end.getDate() - date.getDate());
+    }
+    function initialFromName(name, email) {
+      if (name && name.trim()) return name.trim().charAt(0).toUpperCase();
+      if (email && email.trim()) return email.trim().charAt(0).toUpperCase();
+      return '?';
+    }
+
+    function setView(view) {
+      currentView = view;
+      ['auth','dashboard','room','profile'].forEach(v => {
+        document.getElementById('view-' + v).classList.toggle('hidden', v !== view);
+      });
+      document.querySelectorAll('.btn-nav').forEach(btn => btn.classList.remove('bg-surface2','text-slate-100'));
+      if (view !== 'auth') {
+        const map = { dashboard: 'nav-dashboard', room: 'nav-room', profile: 'nav-profile' };
+        const navId = map[view];
+        if (navId) {
+          const btn = document.getElementById(navId);
+          btn.classList.add('bg-surface2','text-slate-100');
+        }
+      }
+    }
+
+    function updateAuthUI() {
+      const user = Parse.User.current();
+      const btnAuth = document.getElementById('btn-auth');
+      const btnLogout = document.getElementById('btn-logout');
+      const userChip = document.getElementById('user-chip');
+      const navIds = ['nav-dashboard','nav-room','nav-profile'];
+
+      if (user) {
+        btnAuth.classList.add('hidden');
+        btnLogout.classList.remove('hidden');
+        userChip.classList.remove('hidden');
+        navIds.forEach(id => document.getElementById(id).classList.remove('hidden'));
+
+        const name = user.get('fullName');
+        const email = user.get('email');
+        document.getElementById('user-name').textContent = name || email;
+        document.getElementById('user-initial').textContent = initialFromName(name, email);
+      } else {
+        btnAuth.classList.remove('hidden');
+        btnLogout.classList.add('hidden');
+        userChip.classList.add('hidden');
+        navIds.forEach(id => document.getElementById(id).classList.add('hidden'));
+        setView('auth');
+      }
+    }
+
+    async function getUserRoom(user) {
+      const room = user.get('room');
+      if (!room) return null;
+      await room.fetch();
+      return room;
+    }
+
+    async function computeRoomMetrics(room, user) {
+      const now = new Date();
+      const { start, end } = getMonthRange(now);
+      const q = new Parse.Query(Expense);
+      q.equalTo('room', room);
+      q.greaterThanOrEqualTo('date', start);
+      q.lessThanOrEqualTo('date', end);
+      q.include('user');
+      q.limit(1000);
+      const expenses = await q.find();
+
+      let total = 0;
+      let youPaid = 0;
+      const memberTotals = {};
+      const memberIds = new Set();
+
+      expenses.forEach(e => {
+        const amount = e.get('amount') || 0;
+        total += amount;
+        const paidBy = e.get('user');
+        if (paidBy) {
+          memberIds.add(paidBy.id);
+          const id = paidBy.id;
+          memberTotals[id] = (memberTotals[id] || 0) + amount;
+          if (id === user.id) youPaid += amount;
+        }
+      });
+
+      const memberCount = memberIds.size || 1;
+      const share = total / memberCount;
+      const balance = youPaid - share;
+      return { total, youPaid, share, balance };
+    }
+
+    // Compute pairwise settlements from member balances
+    function computeSettlements(memberBalances, membersById) {
+      const debtors = [];
+      const creditors = [];
+      Object.entries(memberBalances).forEach(([id, bal]) => {
+        const rounded = Math.round(bal * 100) / 100;
+        if (rounded < -0.01) debtors.push({ id, amount: -rounded });
+        else if (rounded > 0.01) creditors.push({ id, amount: rounded });
+      });
+      debtors.sort((a,b) => b.amount - a.amount);
+      creditors.sort((a,b) => b.amount - a.amount);
+
+      const settlements = [];
+      let i = 0, j = 0;
+      while (i < debtors.length && j < creditors.length) {
+        const debtor = debtors[i];
+        const creditor = creditors[j];
+        const amount = Math.min(debtor.amount, creditor.amount);
+        settlements.push({ from: membersById[debtor.id], to: membersById[creditor.id], amount });
+        debtor.amount -= amount;
+        creditor.amount -= amount;
+        if (debtor.amount <= 0.01) i++;
+        if (creditor.amount <= 0.01) j++;
+      }
+      return settlements;
+    }
+
+    async function refreshDashboard() {
+      const user = Parse.User.current();
+      if (!user) return;
+      const room = await getUserRoom(user);
+      const dashNoRoom = document.getElementById('dash-no-room');
+      const dashWithRoom = document.getElementById('dash-with-room');
+      const dashSubtitle = document.getElementById('dash-subtitle');
+      const roomLabel = document.getElementById('user-room-label');
+      const btnCreateRoom = document.getElementById('btn-create-room');
+      const btnJoinRoom = document.getElementById('btn-join-room');
+
+      if (!room) {
+        dashNoRoom.classList.remove('hidden');
+        dashWithRoom.classList.add('hidden');
+        dashSubtitle.textContent = 'Create or join a room to start tracking expenses.';
+        roomLabel.textContent = 'No room yet';
+        btnCreateRoom.classList.remove('hidden');
+        btnJoinRoom.classList.remove('hidden');
+        return;
+      }
+
+      dashNoRoom.classList.add('hidden');
+      dashWithRoom.classList.remove('hidden');
+      dashSubtitle.textContent = 'Monthly overview for room ' + (room.get('code') || '');
+      roomLabel.textContent = 'Room ' + (room.get('code') || '');
+      btnCreateRoom.classList.add('hidden');
+      btnJoinRoom.classList.add('hidden');
+
+      const metrics = await computeRoomMetrics(room, user);
+      document.getElementById('metric-total').textContent = formatMoney(metrics.total);
+      document.getElementById('metric-you').textContent = formatMoney(metrics.youPaid);
+      document.getElementById('metric-balance').textContent = formatMoney(metrics.balance);
+      const balanceLabel = document.getElementById('metric-balance-label');
+      if (metrics.balance > 0.01) {
+        balanceLabel.textContent = 'You should receive about ' + formatMoney(metrics.balance);
+      } else if (metrics.balance < -0.01) {
+        balanceLabel.textContent = 'You owe about ' + formatMoney(-metrics.balance);
+      } else {
+        balanceLabel.textContent = 'You are roughly settled for this month.';
+      }
+
+      const daysLeft = daysRemainingInMonth(new Date());
+      document.getElementById('metric-days').textContent = daysLeft === 0 ? 'Last day of the month.' : daysLeft + ' day' + (daysLeft === 1 ? '' : 's') + ' remaining this month.';
+
+      await refreshRoomView();
+      await refreshProfile();
+    }
+
+    async function refreshRoomView() {
+      const user = Parse.User.current();
+      if (!user) return;
+      const room = await getUserRoom(user);
+      const noRoom = document.getElementById('room-no-room');
+      const main = document.getElementById('room-main');
+      const codeEl = document.getElementById('room-code');
+      const membersEl = document.getElementById('room-members');
+      const memberCountEl = document.getElementById('room-member-count');
+      const adminBadge = document.getElementById('room-admin-badge');
+      const adminBtn = document.getElementById('btn-room-admin-actions');
+      const expensesBody = document.getElementById('room-expenses');
+      const expensesEmpty = document.getElementById('room-expenses-empty');
+      const settleList = document.getElementById('room-settlements');
+
+      if (!room) {
+        noRoom.classList.remove('hidden');
+        main.classList.add('hidden');
+        adminBadge.classList.add('hidden');
+        adminBtn.classList.add('hidden');
+        settleList.innerHTML = '';
+        return;
+      }
+
+      noRoom.classList.add('hidden');
+      main.classList.remove('hidden');
+
+      codeEl.textContent = room.get('code') || '';
+      const admin = room.get('admin');
+      const isAdmin = !!(admin && admin.id === user.id);
+      adminBadge.classList.toggle('hidden', !isAdmin);
+      adminBtn.classList.toggle('hidden', !isAdmin);
+
+      const rel = room.relation('members');
+      const q = rel.query();
+      q.ascending('fullName');
+      const members = await q.find();
+      memberCountEl.textContent = members.length + ' member' + (members.length === 1 ? '' : 's');
+      membersEl.innerHTML = '';
+      const membersById = {};
+      members.forEach(m => {
+        const li = document.createElement('li');
+        const name = m.get('fullName') || m.get('email');
+        li.textContent = name;
+        membersEl.appendChild(li);
+        membersById[m.id] = { id: m.id, name };
+      });
+
+      // populate paid-by select for expense modal
+      const paidBySelect = document.getElementById('exp-paid-by');
+      paidBySelect.innerHTML = '';
+      members.forEach(m => {
+        const opt = document.createElement('option');
+        opt.value = m.id;
+        opt.textContent = m.get('fullName') || m.get('email');
+        paidBySelect.appendChild(opt);
+      });
+      paidBySelect.value = user.id;
+
+      const now = new Date();
+      const { start, end } = getMonthRange(now);
+      const expQ = new Parse.Query(Expense);
+      expQ.equalTo('room', room);
+      expQ.greaterThanOrEqualTo('date', start);
+      expQ.lessThanOrEqualTo('date', end);
+      expQ.include('user');
+      expQ.descending('date');
+      expQ.limit(1000);
+      const expenses = await expQ.find();
+      expensesBody.innerHTML = '';
+      if (!expenses.length) {
+        expensesEmpty.classList.remove('hidden');
+      } else {
+        expensesEmpty.classList.add('hidden');
+        expenses.forEach(e => {
+          const tr = document.createElement('tr');
+          tr.className = 'border-b border-border/60';
+          const d = e.get('date');
+          const dateStr = d ? new Date(d).toLocaleDateString() : '';
+          const desc = e.get('description') || '';
+          const cat = e.get('category') || '';
+          const amt = e.get('amount') || 0;
+          const paidBy = e.get('user');
+          const paidName = paidBy ? (paidBy.get('fullName') || paidBy.get('email')) : '';
+          tr.innerHTML = `<td class="py-1.5">${dateStr}</td>
+            <td class="py-1.5">${desc}</td>
+            <td class="py-1.5">${cat}</td>
+            <td class="py-1.5 text-right">${formatMoney(amt)}</td>
+            <td class="py-1.5">${paidName}</td>`;
+          expensesBody.appendChild(tr);
+        });
+      }
+
+      // settlement from balances
+      const memberTotals = {};
+      let total = 0;
+      expenses.forEach(e => {
+        const amount = e.get('amount') || 0;
+        total += amount;
+        const paidBy = e.get('user');
+        if (paidBy) {
+          const id = paidBy.id;
+          memberTotals[id] = (memberTotals[id] || 0) + amount;
+        }
+      });
+      const memberIds = Object.keys(membersById);
+      const memberCount = memberIds.length || 1;
+      const share = total / memberCount;
+      const balances = {};
+      memberIds.forEach(id => {
+        const paid = memberTotals[id] || 0;
+        balances[id] = paid - share;
+      });
+      const settlements = computeSettlements(balances, membersById);
+      settleList.innerHTML = '';
+      if (!settlements.length) {
+        const li = document.createElement('li');
+        li.className = 'text-[11px] text-muted';
+        li.textContent = 'Everyone is roughly settled.';
+        settleList.appendChild(li);
+      } else {
+        settlements.forEach(s => {
+          const li = document.createElement('li');
+          li.className = 'flex justify-between';
+          li.innerHTML = `<span>${s.from.name} → ${s.to.name}</span><span class="font-mono">${formatMoney(s.amount)}</span>`;
+          settleList.appendChild(li);
+        });
+      }
+    }
+
+    // Populate profile view from current user and room
+    async function refreshProfile() {
+      const user = Parse.User.current();
+      if (!user) return;
+
+      const name = user.get('fullName') || user.get('username') || user.get('email') || '';
+      const email = user.get('email') || '';
+      const avatarEl = document.getElementById('profile-avatar');
+      const profileNameEl = document.getElementById('profile-name');
+      const profileEmailEl = document.getElementById('profile-email');
+      const profileRoomEl = document.getElementById('profile-room');
+      const profileCreatedEl = document.getElementById('profile-created');
+
+      profileNameEl.textContent = name;
+      profileEmailEl.textContent = email;
+      avatarEl.textContent = initialFromName(user.get('fullName'), user.get('email'));
+
+      // Member since
+      const created = user.createdAt || user.get('createdAt');
+      profileCreatedEl.textContent = created ? new Date(created).toLocaleDateString() : '';
+
+      // Room info
+      try {
+        const room = await getUserRoom(user);
+        if (room) {
+          profileRoomEl.textContent = room.get('code') || (room.id ? `Room ${room.id}` : '');
+        } else {
+          profileRoomEl.textContent = 'Not in a room';
+        }
+      } catch (err) {
+        profileRoomEl.textContent = 'Error loading room';
+      }
+    }
+
+    // Initial UI setup and basic auth handlers
+    document.addEventListener('DOMContentLoaded', () => {
+      updateAuthUI();
+      setView('auth');
+
+      const tabLogin = document.getElementById('tab-login');
+      const tabRegister = document.getElementById('tab-register');
+      const formLogin = document.getElementById('form-login');
+      const formRegister = document.getElementById('form-register');
+      const btnAuth = document.getElementById('btn-auth');
+      const btnLogout = document.getElementById('btn-logout');
+
+      function showLogin() {
+        tabLogin.classList.add('bg-surface2','text-slate-100');
+        tabRegister.classList.remove('bg-surface2','text-slate-100');
+        formLogin.classList.remove('hidden');
+        formRegister.classList.add('hidden');
+      }
+      function showRegister() {
+        tabRegister.classList.add('bg-surface2','text-slate-100');
+        tabLogin.classList.remove('bg-surface2','text-slate-100');
+        formRegister.classList.remove('hidden');
+        formLogin.classList.add('hidden');
+      }
+
+      tabLogin?.addEventListener('click', showLogin);
+      tabRegister?.addEventListener('click', showRegister);
+
+      // Default to login tab
+      showLogin();
+
+      // Register form submit
+      formRegister?.addEventListener('submit', async (ev) => {
+        ev.preventDefault();
+        const name = document.getElementById('reg-name').value.trim();
+        const email = document.getElementById('reg-email').value.trim();
+        const password = document.getElementById('reg-password').value;
+        const regError = document.getElementById('reg-error');
+        regError.textContent = '';
+        try {
+          const user = new Parse.User();
+          user.set('username', email);
+          user.set('password', password);
+          user.set('email', email);
+          user.set('fullName', name);
+          await user.signUp();
+          updateAuthUI();
+          setView('dashboard');
+          await refreshDashboard();
+        } catch (err) {
+          regError.textContent = err?.message || String(err);
+        }
+      });
+
+      // Login form submit
+      formLogin?.addEventListener('submit', async (ev) => {
+        ev.preventDefault();
+        const email = document.getElementById('login-email').value.trim();
+        const password = document.getElementById('login-password').value;
+        const loginError = document.getElementById('login-error');
+        loginError.textContent = '';
+        try {
+          await Parse.User.logIn(email, password);
+          updateAuthUI();
+          setView('dashboard');
+          await refreshDashboard();
+        } catch (err) {
+          loginError.textContent = err?.message || String(err);
+        }
+      });
+
+      // Top-right auth buttons
+      btnAuth?.addEventListener('click', () => {
+        setView('auth');
+      });
+      btnLogout?.addEventListener('click', async () => {
+        await Parse.User.logOut();
+        updateAuthUI();
+      });
+
+      // Modal open/close helpers
+      const openModal = id => document.getElementById(id)?.classList.remove('hidden');
+      const closeModal = id => document.getElementById(id)?.classList.add('hidden');
+      document.querySelectorAll('[data-close]').forEach(b => b.addEventListener('click', (e) => {
+        const modal = e.target.closest('.fixed');
+        if (modal) modal.classList.add('hidden');
+      }));
+
+      // Create / Join room handlers
+      const btnNoRoomCreate = document.getElementById('btn-no-room-create');
+      const btnNoRoomJoin = document.getElementById('btn-no-room-join');
+      const btnCreateRoomTop = document.getElementById('btn-create-room');
+      const formJoinRoom = document.getElementById('form-join-room');
+
+      async function createRoomHandler() {
+        const user = Parse.User.current();
+        if (!user) return alert('Please sign in first');
+        try {
+          const RoomClass = Parse.Object.extend('Room');
+          const room = new RoomClass();
+          const code = Math.random().toString(36).substring(2,8).toUpperCase();
+          room.set('code', code);
+          room.set('admin', user);
+          await room.save();
+          const rel = room.relation('members');
+          rel.add(user);
+          await room.save();
+          user.set('room', room);
+          await user.save();
+          await refreshDashboard();
+        } catch (err) {
+          console.error(err);
+          alert(err?.message || String(err));
+        }
+      }
+
+      btnNoRoomCreate?.addEventListener('click', createRoomHandler);
+      btnCreateRoomTop?.addEventListener('click', createRoomHandler);
+      btnNoRoomJoin?.addEventListener('click', () => openModal('modal-join-room'));
+
+      formJoinRoom?.addEventListener('submit', async (ev) => {
+        ev.preventDefault();
+        const code = document.getElementById('join-code').value.trim();
+        const joinError = document.getElementById('join-error');
+        joinError.textContent = '';
+        try {
+          const q = new Parse.Query(Room);
+          q.equalTo('code', code);
+          const room = await q.first();
+          if (!room) {
+            joinError.textContent = 'Room not found';
+            return;
+          }
+          const user = Parse.User.current();
+          const rel = room.relation('members');
+          rel.add(user);
+          await room.save();
+          user.set('room', room);
+          await user.save();
+          closeModal('modal-join-room');
+          await refreshDashboard();
+        } catch (err) {
+          joinError.textContent = err?.message || String(err);
+        }
+      });
+
+      // Expense modal and handlers
+      const btnDashAddExp = document.getElementById('btn-dash-add-exp');
+      const btnRoomAddExp = document.getElementById('btn-room-add-expense');
+      const formExpense = document.getElementById('form-expense');
+
+      btnDashAddExp?.addEventListener('click', () => openModal('modal-expense'));
+      btnRoomAddExp?.addEventListener('click', () => openModal('modal-expense'));
+
+      formExpense?.addEventListener('submit', async (ev) => {
+        ev.preventDefault();
+        const errEl = document.getElementById('exp-error');
+        errEl.textContent = '';
+        try {
+          const amt = parseFloat(document.getElementById('exp-amount').value) || 0;
+          const desc = document.getElementById('exp-desc').value.trim();
+          const cat = document.getElementById('exp-cat').value.trim();
+          const dateVal = document.getElementById('exp-date').value;
+          const paidById = document.getElementById('exp-paid-by').value;
+          const user = Parse.User.current();
+          const room = await getUserRoom(user);
+          if (!room) throw new Error('No room selected');
+          const ExpenseClass = Parse.Object.extend('Expense');
+          const exp = new ExpenseClass();
+          exp.set('amount', amt);
+          exp.set('description', desc);
+          exp.set('category', cat);
+          exp.set('date', dateVal ? new Date(dateVal) : new Date());
+          exp.set('room', room);
+          exp.set('user', user);
+          await exp.save();
+          closeModal('modal-expense');
+          await refreshRoomView();
+          await refreshDashboard();
+        } catch (err) {
+          errEl.textContent = err?.message || String(err);
+        }
+      });
+
+      // View expenses (shortcut to room view)
+      const btnDashViewExp = document.getElementById('btn-dash-view-exp');
+      btnDashViewExp?.addEventListener('click', async () => {
+        setView('room');
+        await refreshRoomView();
+      });
+
+      // Top navigation: dashboard / room / profile
+      const navDashboard = document.getElementById('nav-dashboard');
+      const navRoom = document.getElementById('nav-room');
+      const navProfile = document.getElementById('nav-profile');
+      navDashboard?.addEventListener('click', async () => {
+        setView('dashboard');
+        await refreshDashboard();
+      });
+      navRoom?.addEventListener('click', async () => {
+        setView('room');
+        await refreshRoomView();
+      });
+      navProfile?.addEventListener('click', async () => {
+        setView('profile');
+        await refreshProfile();
+      });
+
+      // Admin modal handlers
+      const btnRoomAdmin = document.getElementById('btn-room-admin-actions');
+      const modalAdmin = document.getElementById('modal-admin');
+      const adminTransfer = document.getElementById('admin-transfer-select');
+      const adminRemove = document.getElementById('admin-remove-select');
+      const adminError = document.getElementById('admin-error');
+
+      btnRoomAdmin?.addEventListener('click', async () => {
+        adminError.textContent = '';
+        const user = Parse.User.current();
+        const room = await getUserRoom(user);
+        if (!room) return;
+        // populate selects
+        const rel = room.relation('members');
+        const q = rel.query();
+        const members = await q.find();
+        adminTransfer.innerHTML = '';
+        adminRemove.innerHTML = '';
+        members.forEach(m => {
+          const opt1 = document.createElement('option'); opt1.value = m.id; opt1.textContent = m.get('fullName') || m.get('email');
+          const opt2 = opt1.cloneNode(true);
+          adminTransfer.appendChild(opt1);
+          adminRemove.appendChild(opt2);
+        });
+        openModal('modal-admin');
+      });
+
+      document.getElementById('btn-transfer-admin')?.addEventListener('click', async () => {
+        try {
+          adminError.textContent = '';
+          const user = Parse.User.current();
+          const room = await getUserRoom(user);
+          const toId = adminTransfer.value;
+          const uq = new Parse.Query(Parse.User);
+          const toUser = await uq.get(toId);
+          room.set('admin', toUser);
+          await room.save();
+          await refreshRoomView();
+          closeModal('modal-admin');
+        } catch (err) { adminError.textContent = err?.message || String(err); }
+      });
+
+      document.getElementById('btn-remove-member')?.addEventListener('click', async () => {
+        try {
+          adminError.textContent = '';
+          const user = Parse.User.current();
+          const room = await getUserRoom(user);
+          const remId = adminRemove.value;
+          const rq = new Parse.Query(Parse.User);
+          const remUser = await rq.get(remId);
+          const rel = room.relation('members');
+          rel.remove(remUser);
+          await room.save();
+          // if removed user is current user, clear their room
+          if (remId === user.id) {
+            user.unset('room');
+            await user.save();
+          }
+          await refreshRoomView();
+          closeModal('modal-admin');
+        } catch (err) { adminError.textContent = err?.message || String(err); }
+      });
+
+      document.getElementById('btn-delete-room')?.addEventListener('click', async () => {
+        try {
+          adminError.textContent = '';
+          const user = Parse.User.current();
+          const room = await getUserRoom(user);
+          if (!room) return;
+          await room.destroy();
+          user.unset('room');
+          await user.save();
+          closeModal('modal-admin');
+          await refreshDashboard();
+        } catch (err) { adminError.textContent = err?.message || String(err); }
+      });
+    });
+  </script>
+</body>
+</html>
